@@ -138,14 +138,82 @@
             };
         }
         patchMediaAndDownloadsForTelegram();
-        function openEmulatorMenu() {
-            const selectors = ['.ejs_menu_button', '[class*="ejs_menu"] button', 'button[title*="Menu" i]', 'button[aria-label*="Menu" i]', '[class*="menu-button" i]'];
+        function toggleEmulatorPanelAndMenu() {
+            const selectors = [
+                '.ejs_menu_button',
+                '.ejs_settings_button',
+                '[class*="ejs_menu"] > div',
+                '[class*="ejs_menu"] button',
+                '[class*="menu_btn"]',
+                '[class*="menu-btn"]',
+                'button[title*="Menu" i]',
+                'button[title*="Settings" i]',
+                'button[aria-label*="Menu" i]',
+                'button[aria-label*="Settings" i]'
+            ];
+
             for (const sel of selectors) {
-                const el = document.querySelector(sel);
-                if (el) { el.click(); return; }
+                const nodes = document.querySelectorAll(sel);
+                for (const el of nodes) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+                        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                        el.click();
+                        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                        return true;
+                    }
+                }
             }
-            if (tg && typeof tg.showAlert === 'function') tg.showAlert("Нажмите на значок меню в панели эмулятора.");
+            return false;
         }
+        function toggleEmulatorPanelAndMenu() {
+            const selectors = [
+                '.ejs_menu_button',
+                '.ejs_settings_button',
+                '[class*="ejs_menu"] > div',
+                '[class*="ejs_menu"] button',
+                '[class*="menu_btn"]',
+                '[class*="menu-btn"]',
+                'button[title*="Menu" i]',
+                'button[title*="Settings" i]',
+                'button[aria-label*="Menu" i]',
+                'button[aria-label*="Settings" i]'
+            ];
+
+            for (const sel of selectors) {
+                const nodes = document.querySelectorAll(sel);
+                for (const el of nodes) {
+                    const rect = el.getBoundingClientRect();
+                    if (rect.width > 0 && rect.height > 0) {
+                        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+                        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+                        el.click();
+                        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function openEmulatorMenu() {
+            if (toggleEmulatorPanelAndMenu()) return;
+
+            const gameArea = document.querySelector('#game') || document.querySelector('#game-box');
+            if (gameArea) {
+                gameArea.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+                gameArea.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+            }
+
+            setTimeout(() => {
+                if (!toggleEmulatorPanelAndMenu() && tg && typeof tg.showAlert === 'function') {
+                    tg.showAlert("Меню EmulatorJS открывается через значок меню/настроек в самом плеере.");
+                }
+            }, 120);
+        }
+
+
 
         function enableFullScreenMode() {
             tg.expand();
