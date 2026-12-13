@@ -138,34 +138,61 @@
             };
         }
         patchMediaAndDownloadsForTelegram();
-        function toggleEmulatorPanelAndMenu() {
-            const selectors = [
+        function openEmulatorMenu() {
+            // 1. Пробуем штатный объект эмулятора, если он создан
+            const emu = window.EJS_emulator;
+            if (emu) {
+                try {
+                    if (typeof emu.openMenu === 'function') {
+                        emu.openMenu();
+                        return;
+                    }
+                    if (emu.menu && typeof emu.menu.open === 'function') {
+                        emu.menu.open();
+                        return;
+                    }
+                } catch (e) {}
+            }
+
+            // 2. Ищем строго кнопку меню/настроек в панели EmulatorJS, исключая любые кнопки сброса/рестарта
+            const safeSelectors = [
                 '.ejs_menu_button',
                 '.ejs_settings_button',
-                '[class*="ejs_menu"] > div',
-                '[class*="ejs_menu"] button',
-                '[class*="menu_btn"]',
-                '[class*="menu-btn"]',
-                'button[title*="Menu" i]',
-                'button[title*="Settings" i]',
-                'button[aria-label*="Menu" i]',
-                'button[aria-label*="Settings" i]'
+                '[class*="ejs_menu_button"]',
+                '[class*="ejs_settings"]'
             ];
 
-            for (const sel of selectors) {
-                const nodes = document.querySelectorAll(sel);
-                for (const el of nodes) {
+            for (const sel of safeSelectors) {
+                const el = document.querySelector(sel);
+                if (el && el.id !== 'quick-menu-btn') {
+                    const textAndTitle = (
+                        (el.getAttribute('title') || '') + ' ' +
+                        (el.getAttribute('aria-label') || '') + ' ' +
+                        (el.textContent || '')
+                    ).toLowerCase();
+
+                    if (/reset|restart|reload|exit|back|close|1p|2p|player/i.test(textAndTitle)) {
+                        continue;
+                    }
+
                     const rect = el.getBoundingClientRect();
                     if (rect.width > 0 && rect.height > 0) {
-                        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-                        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
                         el.click();
-                        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-                        return true;
+                        return;
                     }
                 }
             }
-            return false;
+
+            // 3. Проявляем панель самого плеера, чтобы пользователь мог нажать меню/управление/скриншот без риска сброса
+            const gameEl = document.querySelector('#game') || document.querySelector('#game-box');
+            if (gameEl) {
+                gameEl.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+                gameEl.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
+            }
+
+            if (tg && typeof tg.showAlert === 'function') {
+                tg.showAlert("Нажмите на значок меню (три точки или шестерёнку) на панели эмулятора — там находятся управление, скриншоты и сохранения.");
+            }
         }
         function toggleEmulatorPanelAndMenu() {
             const selectors = [
