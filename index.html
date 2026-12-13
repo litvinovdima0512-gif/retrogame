@@ -46,7 +46,10 @@
             background: var(--accent); color: #fff; border: none; padding: 8px 16px;
             border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
         }
-        #emulator-screen { display: none; position: fixed; inset: 0; background: #000; z-index: 100; flex-direction: column; }
+        #emulator-screen {
+            display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh;
+            background: #000; z-index: 100; flex-direction: column; overflow: hidden;
+        }
         #game-box { width: 100%; height: 100%; }
         .empty-state { text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px; }
     </style>
@@ -77,10 +80,11 @@
 
         const gamesDatabase = [
             {
-                title: "Моя игра из папки roms",
+                id: "contra_usa",
+                title: "Contra (USA)",
                 core: "nes",
                 badge: "DENDI",
-                url: "https://litvinovdima0512-gif.github.io/retrogame/roms/Contra.nes"
+                url: "./roms/Contra%20(USA).nes"
             }
         ];
 
@@ -114,6 +118,7 @@
                 `;
             });
         }
+
         function setCategory(cat, element) {
             currentCategory = cat;
             document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
@@ -131,25 +136,62 @@
             renderGames(filteredGames);
         }
 
+        // Помогает при скачивании видео/скриншота/сейва в Telegram WebView
+        function patchDownloadsForTelegram() {
+            const origClick = HTMLAnchorElement.prototype.click;
+            HTMLAnchorElement.prototype.click = function () {
+                if (this.hasAttribute('download') && this.href) {
+                    try {
+                        if (this.href.startsWith('blob:') || this.href.startsWith('data:')) {
+                            tg.showAlert("Файл сформирован. Если скачивание не началось, откройте ссылку во внешнем браузере.");
+                            return origClick.apply(this, arguments);
+                        }
+                        if (typeof tg.openLink === 'function') {
+                            tg.openLink(this.href, { try_instant_view: false });
+                            return;
+                        }
+                    } catch (e) {}
+                }
+                return origClick.apply(this, arguments);
+            };
+        }
+        patchDownloadsForTelegram();
+        function enableFullScreenMode() {
+            tg.expand();
+            if (typeof tg.disableVerticalSwipes === 'function') {
+                tg.disableVerticalSwipes();
+            }
+            if (typeof tg.requestFullscreen === 'function') {
+                try { tg.requestFullscreen(); } catch (e) {}
+            }
+            const screenEl = document.getElementById('emulator-screen');
+            if (screenEl && screenEl.requestFullscreen) {
+                screenEl.requestFullscreen().catch(() => {});
+            }
+        }
+
         function playGameByIndex(idx) {
             const game = filteredGames[idx];
             if (!game || !game.url || game.url.includes("имя_файла.nes")) {
-                tg.showAlert("Замени имя_файла.nes на реальное имя файла в папке roms.");
+                tg.showAlert("Укажи корректный путь к файлу игры в поле url.");
                 return;
             }
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
             document.getElementById('main-view').style.display = 'none';
             document.getElementById('emulator-screen').style.display = 'flex';
             tg.BackButton.show();
+            enableFullScreenMode();
 
             const gameBox = document.getElementById('game-box');
             gameBox.innerHTML = '<div id="game"></div>';
 
             window.EJS_player = '#game';
             window.EJS_core = game.core;
+            window.EJS_gameName = game.id || game.title;
             window.EJS_gameUrl = game.url;
             window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
             window.EJS_startOnLoaded = true;
+            window.EJS_fullscreenOnLoaded = true;
             window.EJS_language = 'ru-RU';
 
             const script = document.createElement('script');
@@ -157,7 +199,12 @@
             document.body.appendChild(script);
         }
 
-        tg.BackButton.onClick(() => window.location.reload());
+        tg.BackButton.onClick(() => {
+            if (typeof tg.exitFullscreen === 'function') {
+                try { tg.exitFullscreen(); } catch (e) {}
+            }
+            window.location.reload();
+        });
         renderGames(filteredGames);
     </script>
 </body>
