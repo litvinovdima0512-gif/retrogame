@@ -7,8 +7,13 @@
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <style>
         :root {
-            --bg: #09090e; --surface: #14141c; --text-primary: #f3f4f6;
-            --text-secondary: #9ca3af; --accent: #6366f1; --border: rgba(255, 255, 255, 0.06);
+            --bg: #09090e;
+            --surface: #14141c;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent: #6366f1;
+            --border: rgba(255, 255, 255, 0.06);
+            --ejs-menu-shift-y: 12px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
         body { background: var(--bg); color: var(--text-primary); padding: 16px; padding-bottom: 40px; }
@@ -46,18 +51,27 @@
             background: #000; z-index: 100; flex-direction: column; overflow: hidden;
         }
         #game-box { width: 100%; height: 100%; }
-        #quick-menu-btn {
-            position: fixed; left: 14px; bottom: calc(14px + env(safe-area-inset-bottom));
-            z-index: 130; display: none; background: rgba(20, 20, 30, 0.92); color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 12px;
-            padding: 10px 16px; font-size: 13px; font-weight: 700; cursor: pointer;
+        #game-box .ejs_menu_button,
+        #game-box [class*="ejs_menu_button"],
+        #game-box .ejs_settings_button {
+            transform: translateY(var(--ejs-menu-shift-y));
+        }
+        body.gamepad-connected #game-box [class*="virtual"],
+        body.gamepad-connected #game-box [class*="gamepad"],
+        body.gamepad-connected #game-box [class*="touch"],
+        body.gamepad-connected #game-box [class*="dpad"],
+        body.gamepad-connected #game-box [class*="controller"] {
+            display: none !important; opacity: 0 !important; pointer-events: none !important;
         }
         .empty-state { text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px; }
     </style>
 </head>
 <body>
     <div id="main-view">
-        <div class="header"><h1>Retroverse</h1><p>Облачная ретро-аркада</p></div>
+        <div class="header">
+            <h1>Retroverse</h1>
+            <p>Облачная ретро-аркада</p>
+        </div>
         <input type="text" id="search-box" placeholder="Найти игру по всей базе..." oninput="filterGames()">
         <div class="categories">
             <button class="cat-btn active" onclick="setCategory('all', this)">Все</button>
@@ -68,9 +82,9 @@
         </div>
         <div class="grid" id="game-list"></div>
     </div>
+
     <div id="emulator-screen">
         <div id="game-box"></div>
-        <button id="quick-menu-btn" type="button" onclick="openEmulatorMenu()">Меню</button>
     </div>
     <script>
         const tg = window.Telegram.WebApp;
@@ -78,23 +92,47 @@
         tg.expand();
 
         const gamesDatabase = [
-            { id: "contra", title: "Contra", core: "nes", badge: "DENDI", url: "./roms/Contra.nes" }
+            {
+                id: "contra",
+                title: "Contra",
+                core: "nes",
+                badge: "DENDI",
+                url: "./roms/Contra.nes"
+            }
         ];
 
         let currentCategory = 'all';
         let filteredGames = [...gamesDatabase];
         const lastGeneratedBlobs = [];
+        let hasConnectedGamepad = false;
+        let exitWatcherTimer = null;
+        let exitObserver = null;
 
         function escapeHtml(text) {
-            return String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
         }
 
         function renderGames(array) {
             const list = document.getElementById('game-list');
-            if (!array.length) { list.innerHTML = '<div class="empty-state">Ничего не найдено</div>'; return; }
+            if (array.length === 0) {
+                list.innerHTML = '<div class="empty-state">Ничего не найдено</div>';
+                return;
+            }
             list.innerHTML = "";
             array.slice(0, 50).forEach((game, idx) => {
-                list.innerHTML += `<div class="card"><div class="game-info"><span class="badge ${game.core}">${escapeHtml(game.badge)}</span><div class="title">${escapeHtml(game.title)}</div></div><button class="play-btn" onclick="playGameByIndex(${idx})">Играть</button></div>`;
+                list.innerHTML += `
+                    <div class="card">
+                        <div class="game-info">
+                            <span class="badge ${game.core}">${escapeHtml(game.badge)}</span>
+                            <div class="title">${escapeHtml(game.title)}</div>
+                        </div>
+                        <button class="play-btn" onclick="playGameByIndex(${idx})">Играть</button>
+                    </div>
+                `;
             });
         }
         function setCategory(cat, element) {
@@ -106,10 +144,11 @@
 
         function filterGames() {
             const query = document.getElementById('search-box').value.trim().toLowerCase();
-            filteredGames = gamesDatabase.filter(game =>
-                (currentCategory === 'all' || game.core === currentCategory) &&
-                (!query || game.title.toLowerCase().includes(query))
-            );
+            filteredGames = gamesDatabase.filter(game => {
+                const matchesCat = currentCategory === 'all' || game.core === currentCategory;
+                const matchesQuery = !query || game.title.toLowerCase().includes(query);
+                return matchesCat && matchesQuery;
+            });
             renderGames(filteredGames);
         }
 
@@ -118,148 +157,134 @@
                 const origCreateObjectURL = window.URL.createObjectURL.bind(window.URL);
                 window.URL.createObjectURL = function (obj) {
                     const url = origCreateObjectURL(obj);
-                    try { lastGeneratedBlobs.unshift({ url, mime: (obj && obj.type) || "", time: Date.now() }); } catch (e) {}
+                    try {
+                        const mime = (obj && obj.type) ? obj.type : "";
+                        lastGeneratedBlobs.unshift({ url, mime, time: Date.now() });
+                        if (lastGeneratedBlobs.length > 10) lastGeneratedBlobs.pop();
+                    } catch (e) {}
                     return url;
                 };
             }
+
             const origClick = HTMLAnchorElement.prototype.click;
             HTMLAnchorElement.prototype.click = function () {
                 const href = this.href || "";
-                if ((this.hasAttribute('download') || href.startsWith('blob:') || href.startsWith('data:')) && href) {
+                const isDownload = this.hasAttribute('download') || href.startsWith('blob:') || href.startsWith('data:');
+
+                if (isDownload && href) {
                     try {
                         if (href.startsWith('blob:') || href.startsWith('data:')) {
-                            window.open(href, '_blank');
+                            const opened = window.open(href, '_blank');
+                            if (!opened && tg && typeof tg.showAlert === 'function') {
+                                tg.showAlert("Файл готов. Откройте его в браузере или удерживайте для сохранения. Для видео в ТГ лучше использовать MP4 (H.264 + AAC).");
+                            }
                             return origClick.apply(this, arguments);
                         }
-                        if (tg && typeof tg.openLink === 'function') { tg.openLink(href, { try_instant_view: false }); return; }
+                        if (tg && typeof tg.openLink === 'function') {
+                            tg.openLink(href, { try_instant_view: false });
+                            return;
+                        }
                     } catch (e) {}
                 }
                 return origClick.apply(this, arguments);
             };
         }
         patchMediaAndDownloadsForTelegram();
-        function openEmulatorMenu() {
-            // 1. Пробуем штатный объект эмулятора, если он создан
-            const emu = window.EJS_emulator;
-            if (emu) {
-                try {
-                    if (typeof emu.openMenu === 'function') {
-                        emu.openMenu();
-                        return;
-                    }
-                    if (emu.menu && typeof emu.menu.open === 'function') {
-                        emu.menu.open();
-                        return;
-                    }
-                } catch (e) {}
-            }
-
-            // 2. Ищем строго кнопку меню/настроек в панели EmulatorJS, исключая любые кнопки сброса/рестарта
-            const safeSelectors = [
-                '.ejs_menu_button',
-                '.ejs_settings_button',
-                '[class*="ejs_menu_button"]',
-                '[class*="ejs_settings"]'
-            ];
-
-            for (const sel of safeSelectors) {
-                const el = document.querySelector(sel);
-                if (el && el.id !== 'quick-menu-btn') {
-                    const textAndTitle = (
-                        (el.getAttribute('title') || '') + ' ' +
-                        (el.getAttribute('aria-label') || '') + ' ' +
-                        (el.textContent || '')
-                    ).toLowerCase();
-
-                    if (/reset|restart|reload|exit|back|close|1p|2p|player/i.test(textAndTitle)) {
-                        continue;
-                    }
-
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width > 0 && rect.height > 0) {
-                        el.click();
-                        return;
+        function syncGamepadUiState() {
+            let connected = false;
+            if (typeof navigator.getGamepads === 'function') {
+                const pads = navigator.getGamepads() || [];
+                for (let i = 0; i < pads.length; i++) {
+                    if (pads[i] && pads[i].connected) {
+                        connected = true;
+                        break;
                     }
                 }
             }
+            hasConnectedGamepad = connected;
+            document.body.classList.toggle('gamepad-connected', connected);
 
-            // 3. Проявляем панель самого плеера, чтобы пользователь мог нажать меню/управление/скриншот без риска сброса
-            const gameEl = document.querySelector('#game') || document.querySelector('#game-box');
-            if (gameEl) {
-                gameEl.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-                gameEl.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
-            }
-
-            if (tg && typeof tg.showAlert === 'function') {
-                tg.showAlert("Нажмите на значок меню (три точки или шестерёнку) на панели эмулятора — там находятся управление, скриншоты и сохранения.");
+            if (typeof window.EJS_virtualGamepad !== 'undefined') {
+                window.EJS_virtualGamepad = !connected;
             }
         }
-        function toggleEmulatorPanelAndMenu() {
-            const selectors = [
-                '.ejs_menu_button',
-                '.ejs_settings_button',
-                '[class*="ejs_menu"] > div',
-                '[class*="ejs_menu"] button',
-                '[class*="menu_btn"]',
-                '[class*="menu-btn"]',
-                'button[title*="Menu" i]',
-                'button[title*="Settings" i]',
-                'button[aria-label*="Menu" i]',
-                'button[aria-label*="Settings" i]'
-            ];
 
-            for (const sel of selectors) {
-                const nodes = document.querySelectorAll(sel);
-                for (const el of nodes) {
-                    const rect = el.getBoundingClientRect();
-                    if (rect.width > 0 && rect.height > 0) {
-                        el.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-                        el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
-                        el.click();
-                        el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        function openEmulatorMenu() {
-            if (toggleEmulatorPanelAndMenu()) return;
-
-            const gameArea = document.querySelector('#game') || document.querySelector('#game-box');
-            if (gameArea) {
-                gameArea.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
-                gameArea.dispatchEvent(new TouchEvent('touchstart', { bubbles: true }));
-            }
-
-            setTimeout(() => {
-                if (!toggleEmulatorPanelAndMenu() && tg && typeof tg.showAlert === 'function') {
-                    tg.showAlert("Меню EmulatorJS открывается через значок меню/настроек в самом плеере.");
-                }
-            }, 120);
-        }
-
-
+        window.addEventListener('gamepadconnected', syncGamepadUiState);
+        window.addEventListener('gamepaddisconnected', syncGamepadUiState);
+        setInterval(syncGamepadUiState, 1000);
 
         function enableFullScreenMode() {
             tg.expand();
-            if (typeof tg.disableVerticalSwipes === 'function') tg.disableVerticalSwipes();
-            if (typeof tg.requestFullscreen === 'function') { try { tg.requestFullscreen(); } catch (e) {} }
+            if (typeof tg.disableVerticalSwipes === 'function') {
+                tg.disableVerticalSwipes();
+            }
+            if (typeof tg.requestFullscreen === 'function') {
+                try { tg.requestFullscreen(); } catch (e) {}
+            }
             const screenEl = document.getElementById('emulator-screen');
-            if (screenEl && screenEl.requestFullscreen) screenEl.requestFullscreen().catch(() => {});
+            if (screenEl && screenEl.requestFullscreen) {
+                screenEl.requestFullscreen().catch(() => {});
+            }
+        }
+
+        function stopExitWatcher() {
+            if (exitObserver) {
+                exitObserver.disconnect();
+                exitObserver = null;
+            }
+            if (exitWatcherTimer) {
+                clearInterval(exitWatcherTimer);
+                exitWatcherTimer = null;
+            }
+        }
+
+        function exitToMainMenu() {
+            stopExitWatcher();
+            if (typeof tg.exitFullscreen === 'function') {
+                try { tg.exitFullscreen(); } catch (e) {}
+            }
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            try { tg.BackButton.hide(); } catch (e) {}
+            window.location.reload();
+        }
+
+        function startEmulatorExitWatcher() {
+            stopExitWatcher();
+            const emuScreen = document.getElementById('emulator-screen');
+            if (!emuScreen) return;
+
+            const checkExitedText = () => {
+                const text = (emuScreen.innerText || emuScreen.textContent || '').toLowerCase();
+                if (text.includes('emulatorjs has exited') || text.includes('has exited')) {
+                    stopExitWatcher();
+                    setTimeout(exitToMainMenu, 600);
+                }
+            };
+
+            exitObserver = new MutationObserver(checkExitedText);
+            exitObserver.observe(emuScreen, { childList: true, subtree: true, characterData: true });
+            exitWatcherTimer = setInterval(checkExitedText, 500);
         }
         function playGameByIndex(idx) {
             const game = filteredGames[idx];
-            if (!game || !game.url) { tg.showAlert("Укажи путь к файлу игры в поле url."); return; }
+            if (!game || !game.url) {
+                tg.showAlert("Укажи корректный путь к файлу игры в поле url.");
+                return;
+            }
             if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+            syncGamepadUiState();
+
             document.getElementById('main-view').style.display = 'none';
             document.getElementById('emulator-screen').style.display = 'flex';
-            document.getElementById('quick-menu-btn').style.display = 'block';
             tg.BackButton.show();
             enableFullScreenMode();
+            startEmulatorExitWatcher();
 
-            document.getElementById('game-box').innerHTML = '<div id="game"></div>';
+            const gameBox = document.getElementById('game-box');
+            gameBox.innerHTML = '<div id="game"></div>';
+
             window.EJS_player = '#game';
             window.EJS_core = game.core;
             window.EJS_gameName = game.id || game.title;
@@ -267,6 +292,7 @@
             window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
             window.EJS_startOnLoaded = true;
             window.EJS_fullscreenOnLoaded = true;
+            window.EJS_virtualGamepad = !hasConnectedGamepad;
             window.EJS_language = 'ru-RU';
 
             const script = document.createElement('script');
@@ -275,11 +301,11 @@
         }
 
         tg.BackButton.onClick(() => {
-            if (typeof tg.exitFullscreen === 'function') { try { tg.exitFullscreen(); } catch (e) {} }
-            window.location.reload();
+            exitToMainMenu();
         });
 
         renderGames(filteredGames);
+        syncGamepadUiState();
     </script>
 </body>
 </html>
