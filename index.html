@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Retroverse Arcade</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        :root {
+            --bg: #09090e;
+            --surface: #14141c;
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.3);
+            --border: rgba(255, 255, 255, 0.06);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
+        body { background: var(--bg); color: var(--text-primary); padding: 16px; padding-bottom: 40px; }
+        .header { text-align: center; margin-bottom: 16px; }
+        .header h1 { font-size: 22px; font-weight: 800; margin-bottom: 4px; }
+        .header p { font-size: 12px; color: var(--text-secondary); }
+        .search-container { position: relative; margin-bottom: 14px; }
+        #search-box {
+            width: 100%; padding: 12px 16px 12px 42px; border-radius: 12px;
+            border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
+            font-size: 14px; outline: none;
+        }
+        .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); }
+        .categories { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 14px; }
+        .cat-btn {
+            background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
+            padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+        }
+        .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .grid { display: flex; flex-direction: column; gap: 10px; }
+        .card {
+            background: var(--surface); border-radius: 14px; padding: 12px 16px;
+            display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border);
+        }
+        .game-info { display: flex; flex-direction: column; gap: 6px; overflow: hidden; padding-right: 10px; }
+        .badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; width: fit-content; }
+        .nes { background: rgba(239, 68, 68, 0.15); color: #f87171; }
+        .segaMD { background: rgba(59, 130, 246, 0.15); color: #60a5fa; }
+        .psx { background: rgba(245, 158, 11, 0.15); color: #fbbf24; }
+        .psp { background: rgba(168, 85, 247, 0.15); color: #c084fc; }
+        .title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .play-btn {
+            background: var(--accent); color: #fff; border: none; padding: 8px 16px;
+            border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
+        }
+        #emulator-screen { display: none; position: fixed; inset: 0; background: #000; z-index: 100; flex-direction: column; }
+        #game-box { width: 100%; height: 100%; }
+        .empty-state { text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <div id="main-view">
+        <div class="header">
+            <h1>Retroverse</h1>
+            <p>Облачная ретро-аркада</p>
+        </div>
+        <div class="search-container">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="search-box" placeholder="Найти игру по всей базе..." oninput="filterGames()">
+        </div>
+        <div class="categories">
+            <button class="cat-btn active" onclick="setCategory('all', this)">Все</button>
+            <button class="cat-btn" onclick="setCategory('nes', this)">Dendi</button>
+            <button class="cat-btn" onclick="setCategory('segaMD', this)">Sega</button>
+            <button class="cat-btn" onclick="setCategory('psx', this)">PS1</button>
+            <button class="cat-btn" onclick="setCategory('psp', this)">PSP</button>
+        </div>
+        <div class="grid" id="game-list"></div>
+    </div>
+    <div id="emulator-screen">
+        <div id="game-box"></div>
+    </div>
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.ready();
+        tg.expand();
+
+        const gamesDatabase = [
+            { title: "Contra", core: "nes", badge: "DENDI", url: "https://gba-roms.github.io/nes/contra.nes" },
+            { title: "Super Mario Bros", core: "nes", badge: "DENDI", url: "https://gba-roms.github.io/nes/mario.nes" },
+            { title: "Chip 'n Dale Rescue Rangers", core: "nes", badge: "DENDI", url: "https://gba-roms.github.io/nes/chipndale.nes" },
+            { title: "Sonic the Hedgehog", core: "segaMD", badge: "SEGA", url: "ССЫЛКА_НА_SEGA_ROM" },
+            { title: "Tekken 3", core: "psx", badge: "PS1", url: "ССЫЛКА_НА_PS1_ROM" },
+            { title: "God of War: Chains of Olympus", core: "psp", badge: "PSP", url: "ССЫЛКА_НА_PSP_ROM" }
+        ];
+
+        let currentCategory = 'all';
+        let filteredGames = [...gamesDatabase];
+
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        function renderGames(array) {
+            const list = document.getElementById('game-list');
+            if (array.length === 0) {
+                list.innerHTML = '<div class="empty-state">Ничего не найдено</div>';
+                return;
+            }
+            list.innerHTML = "";
+            array.slice(0, 50).forEach((game, idx) => {
+                list.innerHTML += `
+                    <div class="card">
+                        <div class="game-info">
+                            <span class="badge ${game.core}">${escapeHtml(game.badge)}</span>
+                            <div class="title">${escapeHtml(game.title)}</div>
+                        </div>
+                        <button class="play-btn" onclick="playGameByIndex(${idx})">Играть</button>
+                    </div>
+                `;
+            });
+        }
+
+        function setCategory(cat, element) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
+            element.classList.add('active');
+            filterGames();
+        }
+
+        function filterGames() {
+            const query = document.getElementById('search-box').value.trim().toLowerCase();
+            filteredGames = gamesDatabase.filter(game => {
+                const matchesCat = currentCategory === 'all' || game.core === currentCategory;
+                const matchesQuery = !query || game.title.toLowerCase().includes(query);
+                return matchesCat && matchesQuery;
+            });
+            renderGames(filteredGames);
+        }
+
+        function playGameByIndex(idx) {
+            const game = filteredGames[idx];
+            if (!game || !game.url || game.url.startsWith("ССЫЛКА_")) {
+                tg.showAlert("Для этой игры ещё не указана рабочая ссылка на ROM.");
+                return;
+            }
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+            document.getElementById('main-view').style.display = 'none';
+            document.getElementById('emulator-screen').style.display = 'flex';
+            tg.BackButton.show();
+
+            const gameBox = document.getElementById('game-box');
+            gameBox.innerHTML = '<div id="game"></div>';
+
+            window.EJS_player = '#game';
+            window.EJS_core = game.core;
+            window.EJS_gameUrl = game.url;
+            window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+            window.EJS_startOnLoaded = true;
+            window.EJS_language = 'ru-RU';
+
+            const script = document.createElement('script');
+            script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+            document.body.appendChild(script);
+        }
+
+        tg.BackButton.onClick(() => window.location.reload());
+        renderGames(filteredGames);
+    </script>
+</body>
+</html>
