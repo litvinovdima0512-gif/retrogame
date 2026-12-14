@@ -38,7 +38,6 @@
         }
         .card.gamepad-selected {
             border-color: var(--accent);
-            box-shadow: 0 0 0 1px var(--accent);
         }
         .game-info { display: flex; flex-direction: column; gap: 6px; overflow: hidden; padding-right: 10px; }
         .badge { font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; width: fit-content; }
@@ -54,22 +53,35 @@
         #emulator-screen {
             display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh;
             background: #000; z-index: 100; flex-direction: column; overflow: hidden;
+            contain: strict;
         }
         #game-box { width: 100%; height: 100%; }
+
+        /* Смещение родной кнопки меню вниз */
         #game-box .ejs_menu_button,
         #game-box [class*="ejs_menu_button"],
         #game-box .ejs_settings_button {
+            margin-top: var(--ejs-menu-shift-y) !important;
             transform: translateY(var(--ejs-menu-shift-y)) !important;
         }
+
+        /* Автоскрытие только виртуального управления, кнопку меню не трогаем */
         body.gamepad-connected #game-box [class*="virtual"],
-        body.gamepad-connected #game-box [class*="gamepad"],
         body.gamepad-connected #game-box [class*="touch"],
-        body.gamepad-connected #game-box [class*="dpad"],
-        body.gamepad-connected #game-box [class*="controller"] {
+        body.gamepad-connected #game-box [class*="dpad"] {
             display: none !important;
             opacity: 0 !important;
             pointer-events: none !important;
         }
+
+        body.gamepad-connected #game-box .ejs_menu_button,
+        body.gamepad-connected #game-box [class*="ejs_menu_button"],
+        body.gamepad-connected #game-box .ejs_settings_button {
+            display: inline-flex !important;
+            opacity: 1 !important;
+            pointer-events: auto !important;
+        }
+
         .empty-state { text-align: center; color: var(--text-secondary); padding: 40px 0; font-size: 14px; }
     </style>
 </head>
@@ -93,6 +105,7 @@
     <div id="emulator-screen">
         <div id="game-box"></div>
     </div>
+
     <script>
         const tg = window.Telegram.WebApp;
         tg.ready();
@@ -117,6 +130,7 @@
         let catalogSelectedIdx = 0;
         let lastPadMoveTime = 0;
         let prevConfirmPressed = false;
+
         function escapeHtml(text) {
             return String(text)
                 .replace(/&/g, "&amp;")
@@ -130,10 +144,10 @@
             if (!cards.length) return;
             catalogSelectedIdx = Math.max(0, Math.min(catalogSelectedIdx, cards.length - 1));
             cards.forEach((card, i) => {
-                const isSel = i === catalogSelectedIdx;
-                card.classList.toggle('gamepad-selected', isSel);
-                if (isSel) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                card.classList.toggle('gamepad-selected', i === catalogSelectedIdx);
             });
+            const active = cards[catalogSelectedIdx];
+            if (active) active.scrollIntoView({ block: 'nearest', behavior: 'auto' });
         }
 
         function renderGames(array) {
@@ -157,6 +171,7 @@
             catalogSelectedIdx = 0;
             highlightCatalogCard();
         }
+
         function setCategory(cat, element) {
             currentCategory = cat;
             document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
@@ -187,6 +202,7 @@
                     return url;
                 };
             }
+
             const origClick = HTMLAnchorElement.prototype.click;
             HTMLAnchorElement.prototype.click = function () {
                 const href = this.href || "";
@@ -211,6 +227,7 @@
             };
         }
         patchMediaAndDownloadsForTelegram();
+
         function syncGamepadUiState() {
             let connected = false;
             if (typeof navigator.getGamepads === 'function') {
@@ -234,7 +251,12 @@
             const mainView = document.getElementById('main-view');
             const isCatalogVisible = mainView && mainView.style.display !== 'none';
 
-            if (isCatalogVisible && typeof navigator.getGamepads === 'function') {
+            if (!isCatalogVisible) {
+                requestAnimationFrame(pollCatalogGamepad);
+                return;
+            }
+
+            if (typeof navigator.getGamepads === 'function') {
                 const pads = navigator.getGamepads() || [];
                 const pad = Array.from(pads).find(p => p && p.connected);
 
@@ -264,22 +286,19 @@
             }
             requestAnimationFrame(pollCatalogGamepad);
         }
+
         window.addEventListener('gamepadconnected', syncGamepadUiState);
         window.addEventListener('gamepaddisconnected', syncGamepadUiState);
-        setInterval(syncGamepadUiState, 1000);
+        setInterval(syncGamepadUiState, 1500);
         requestAnimationFrame(pollCatalogGamepad);
 
         function enableFullScreenMode() {
             tg.expand();
             if (typeof tg.disableVerticalSwipes === 'function') {
-                tg.disableVerticalSwipes();
+                try { tg.disableVerticalSwipes(); } catch (e) {}
             }
             if (typeof tg.requestFullscreen === 'function') {
                 try { tg.requestFullscreen(); } catch (e) {}
-            }
-            const screenEl = document.getElementById('emulator-screen');
-            if (screenEl && screenEl.requestFullscreen) {
-                screenEl.requestFullscreen().catch(() => {});
             }
         }
 
@@ -305,6 +324,7 @@
             try { tg.BackButton.hide(); } catch (e) {}
             window.location.reload();
         }
+
         function startEmulatorExitWatcher() {
             stopExitWatcher();
             const emuScreen = document.getElementById('emulator-screen');
@@ -314,13 +334,13 @@
                 const text = (emuScreen.innerText || emuScreen.textContent || '').toLowerCase();
                 if (text.includes('emulatorjs has exited') || text.includes('has exited')) {
                     stopExitWatcher();
-                    setTimeout(exitToMainMenu, 600);
+                    setTimeout(exitToMainMenu, 500);
                 }
             };
 
             exitObserver = new MutationObserver(checkExitedText);
-            exitObserver.observe(emuScreen, { childList: true, subtree: true, characterData: true });
-            exitWatcherTimer = setInterval(checkExitedText, 500);
+            exitObserver.observe(emuScreen, { childList: true, subtree: false });
+            exitWatcherTimer = setInterval(checkExitedText, 1200);
         }
 
         function playGameByIndex(idx) {
