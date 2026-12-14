@@ -13,7 +13,7 @@
             --text-secondary: #9ca3af;
             --accent: #6366f1;
             --border: rgba(255, 255, 255, 0.06);
-            --ejs-menu-shift-y: 16px;
+            --top-bar-offset: 28px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
         body { background: var(--bg); color: var(--text-primary); padding: 16px; padding-bottom: 40px; }
@@ -50,22 +50,35 @@
             background: var(--accent); color: #fff; border: none; padding: 8px 16px;
             border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
         }
+
+        /* Экран эмулятора: без лишнего contain: strict, чтобы не ломать layout/композитор на некоторых WebView */
         #emulator-screen {
             display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh;
             background: #000; z-index: 100; flex-direction: column; overflow: hidden;
-            contain: strict;
+            padding-top: var(--top-bar-offset);
         }
-        #game-box { width: 100%; height: 100%; }
+        #game-box {
+            width: 100%;
+            height: 100%;
+            position: relative;
+        }
 
-        /* Смещение родной кнопки меню вниз */
+        /* Само выпадающее меню EmulatorJS оставляем на месте (не сдвигаем) */
+        #game-box [class*="ejs_menu"]:not([class*="button"]),
+        #game-box [class*="ejs_context"] {
+            margin-top: 0 !important;
+            transform: none !important;
+        }
+
+        /* Сдвигаем только кнопки в правом верхнем углу внутри плеера/оверлея */
+        #game-box button[title*="Menu" i],
+        #game-box button[aria-label*="Menu" i],
         #game-box .ejs_menu_button,
-        #game-box [class*="ejs_menu_button"],
-        #game-box .ejs_settings_button {
-            margin-top: var(--ejs-menu-shift-y) !important;
-            transform: translateY(var(--ejs-menu-shift-y)) !important;
+        #game-box [class*="ejs_menu_button"] {
+            margin-top: var(--top-bar-offset) !important;
         }
 
-        /* Автоскрытие только виртуального управления, кнопку меню не трогаем */
+        /* При подключении геймпада скрываем только виртуальные кнопки управления, но оставляем кнопку меню и выпадающее меню */
         body.gamepad-connected #game-box [class*="virtual"],
         body.gamepad-connected #game-box [class*="touch"],
         body.gamepad-connected #game-box [class*="dpad"] {
@@ -74,9 +87,11 @@
             pointer-events: none !important;
         }
 
+        body.gamepad-connected #game-box button[title*="Menu" i],
+        body.gamepad-connected #game-box button[aria-label*="Menu" i],
         body.gamepad-connected #game-box .ejs_menu_button,
         body.gamepad-connected #game-box [class*="ejs_menu_button"],
-        body.gamepad-connected #game-box .ejs_settings_button {
+        body.gamepad-connected #game-box [class*="ejs_menu"]:not([class*="button"]) {
             display: inline-flex !important;
             opacity: 1 !important;
             pointer-events: auto !important;
@@ -130,6 +145,7 @@
         let catalogSelectedIdx = 0;
         let lastPadMoveTime = 0;
         let prevConfirmPressed = false;
+        let catalogRafId = null;
 
         function escapeHtml(text) {
             return String(text)
@@ -252,7 +268,7 @@
             const isCatalogVisible = mainView && mainView.style.display !== 'none';
 
             if (!isCatalogVisible) {
-                requestAnimationFrame(pollCatalogGamepad);
+                catalogRafId = null;
                 return;
             }
 
@@ -284,21 +300,24 @@
                     prevConfirmPressed = confirm;
                 }
             }
-            requestAnimationFrame(pollCatalogGamepad);
+            catalogRafId = requestAnimationFrame(pollCatalogGamepad);
+        }
+
+        function ensureCatalogLoop() {
+            if (!catalogRafId) {
+                catalogRafId = requestAnimationFrame(pollCatalogGamepad);
+            }
         }
 
         window.addEventListener('gamepadconnected', syncGamepadUiState);
         window.addEventListener('gamepaddisconnected', syncGamepadUiState);
-        setInterval(syncGamepadUiState, 1500);
-        requestAnimationFrame(pollCatalogGamepad);
+        setInterval(syncGamepadUiState, 2000);
+        ensureCatalogLoop();
 
         function enableFullScreenMode() {
             tg.expand();
             if (typeof tg.disableVerticalSwipes === 'function') {
                 try { tg.disableVerticalSwipes(); } catch (e) {}
-            }
-            if (typeof tg.requestFullscreen === 'function') {
-                try { tg.requestFullscreen(); } catch (e) {}
             }
         }
 
@@ -340,7 +359,7 @@
 
             exitObserver = new MutationObserver(checkExitedText);
             exitObserver.observe(emuScreen, { childList: true, subtree: false });
-            exitWatcherTimer = setInterval(checkExitedText, 1200);
+            exitWatcherTimer = setInterval(checkExitedText, 1500);
         }
 
         function playGameByIndex(idx) {
@@ -367,7 +386,7 @@
             window.EJS_gameUrl = game.url;
             window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
             window.EJS_startOnLoaded = true;
-            window.EJS_fullscreenOnLoaded = true;
+            window.EJS_fullscreenOnLoaded = false;
             window.EJS_virtualGamepad = !hasConnectedGamepad;
             window.EJS_language = 'ru-RU';
 
