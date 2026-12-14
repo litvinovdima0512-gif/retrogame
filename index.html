@@ -51,7 +51,7 @@
             border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer; flex-shrink: 0;
         }
 
-        /* Экран эмулятора: без лишнего contain: strict, чтобы не ломать layout/композитор на некоторых WebView */
+        /* Экран эмулятора: сдвигаем весь плеер вниз от шапки Telegram, само меню внутри не трогаем */
         #emulator-screen {
             display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh;
             background: #000; z-index: 100; flex-direction: column; overflow: hidden;
@@ -61,21 +61,6 @@
             width: 100%;
             height: 100%;
             position: relative;
-        }
-
-        /* Само выпадающее меню EmulatorJS оставляем на месте (не сдвигаем) */
-        #game-box [class*="ejs_menu"]:not([class*="button"]),
-        #game-box [class*="ejs_context"] {
-            margin-top: 0 !important;
-            transform: none !important;
-        }
-
-        /* Сдвигаем только кнопки в правом верхнем углу внутри плеера/оверлея */
-        #game-box button[title*="Menu" i],
-        #game-box button[aria-label*="Menu" i],
-        #game-box .ejs_menu_button,
-        #game-box [class*="ejs_menu_button"] {
-            margin-top: var(--top-bar-offset) !important;
         }
 
         /* При подключении геймпада скрываем только виртуальные кнопки управления, но оставляем кнопку меню и выпадающее меню */
@@ -91,7 +76,7 @@
         body.gamepad-connected #game-box button[aria-label*="Menu" i],
         body.gamepad-connected #game-box .ejs_menu_button,
         body.gamepad-connected #game-box [class*="ejs_menu_button"],
-        body.gamepad-connected #game-box [class*="ejs_menu"]:not([class*="button"]) {
+        body.gamepad-connected #game-box [class*="ejs_menu"] {
             display: inline-flex !important;
             opacity: 1 !important;
             pointer-events: auto !important;
