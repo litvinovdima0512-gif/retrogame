@@ -1,764 +1,206 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Retroverse Arcade</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <style>
-        :root {
-            --bg: #09090e;
-            --surface: #14141c;
-            --surface-2: #1c1c28;
-            --text-primary: #f3f4f6;
-            --text-secondary: #9ca3af;
-            --accent: #6366f1;
-            --accent-2: #10b981;
-            --border: rgba(255, 255, 255, 0.07);
-            --top-bar-offset: 26px;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { background: var(--bg); color: var(--text-primary); padding: 14px 14px 42px; }
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Retroverse — UI & Telegram Profile</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0e17;
+      --card: #141928;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #7c6cff;
+      --border: rgba(255, 255, 255, 0.08);
+    }
 
-        .topbar {
-            display: flex; justify-content: space-between; align-items: center;
-            margin-bottom: 12px; gap: 10px;
-        }
-        .brand h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.3px; }
-        .brand p { font-size: 11px; color: var(--text-secondary); }
-        .profile-pill {
-            display: flex; align-items: center; gap: 8px;
-            background: var(--surface); border: 1px solid var(--border);
-            padding: 7px 12px; border-radius: 999px; cursor: pointer;
-            color: var(--text-primary); font-size: 12px; font-weight: 600;
-        }
-        .profile-pill span.xp { color: var(--accent-2); font-weight: 700; }
+    * {
+      box-sizing: border-box;
+    }
 
-        .tabs {
-            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;
-        }
-        .tab-btn {
-            background: var(--surface); border: 1px solid var(--border);
-            color: var(--text-secondary); padding: 9px; border-radius: 12px;
-            font-size: 13px; font-weight: 700; cursor: pointer;
-        }
-        .tab-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
 
-        #search-box {
-            width: 100%; padding: 11px 14px; border-radius: 12px; margin-bottom: 10px;
-            border: 1px solid var(--border); background: var(--surface); color: var(--text-primary);
-            font-size: 14px; outline: none;
-        }
-        .categories { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
-        .cat-btn {
-            background: var(--surface); border: 1px solid var(--border); color: var(--text-secondary);
-            padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
-        }
-        .cat-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    /* Убираем стандартный системный скроллбар у полосы фильтров платформ */
+    .platform-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding-bottom: 4px;
+      scrollbar-width: none;        /* Firefox */
+      -ms-overflow-style: none;     /* IE / старый Edge */
+      -webkit-overflow-scrolling: touch;
+    }
 
-        .stats-bar {
-            display: flex; justify-content: space-between; align-items: center;
-            font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;
-        }
-        .grid { display: flex; flex-direction: column; gap: 8px; }
-        .card {
-            background: var(--surface); border-radius: 13px; padding: 11px 14px;
-            display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--border);
-        }
-        .card.gamepad-selected { border-color: var(--accent); background: var(--surface-2); }
-        .game-info { display: flex; flex-direction: column; gap: 5px; overflow: hidden; padding-right: 10px; }
-        .badge-row { display: flex; align-items: center; gap: 6px; }
-        .badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; width: fit-content; }
-        .nes { background: rgba(239, 68, 68, 0.16); color: #f87171; }
-        .segaMD { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
-        .snes { background: rgba(16, 185, 129, 0.16); color: #34d399; }
-        .gba { background: rgba(236, 72, 153, 0.16); color: #f472b6; }
-        .psx { background: rgba(245, 158, 11, 0.16); color: #fbbf24; }
-        .psp { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
-        .heavy-tag { font-size: 10px; color: #fbbf24; }
-        .title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-        .fav-btn {
-            background: var(--surface-2); border: 1px solid var(--border); color: #9ca3af;
-            width: 34px; height: 34px; border-radius: 10px; font-size: 15px; cursor: pointer;
-        }
-        .fav-btn.active { color: #fbbf24; border-color: rgba(251, 191, 36, 0.4); }
-        .play-btn {
-            background: var(--accent); color: #fff; border: none; padding: 8px 14px;
-            border-radius: 10px; font-weight: 600; font-size: 13px; cursor: pointer;
-        }
-        .load-more-btn {
-            width: 100%; margin-top: 12px; padding: 11px; border-radius: 12px;
-            background: var(--surface); border: 1px solid var(--border);
-            color: var(--text-primary); font-size: 13px; font-weight: 600; cursor: pointer;
-        }
+    .platform-tabs::-webkit-scrollbar {
+      display: none;                /* Chrome, Safari, WebView Telegram */
+    }
 
-        /* Профиль */
-        .profile-card {
-            background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
-            padding: 16px; margin-bottom: 12px;
-        }
-        .profile-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-        .rank-badge {
-            background: rgba(99, 102, 241, 0.18); color: #a5b4fc;
-            padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-        }
-        .xp-bar-wrap {
-            width: 100%; height: 8px; background: #0c0c12; border-radius: 999px; overflow: hidden; margin: 8px 0;
-        }
-        .xp-bar-fill { height: 100%; background: linear-gradient(90deg, #6366f1, #10b981); width: 0%; }
-        .stats-grid {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px;
-        }
-        .stat-box {
-            background: var(--surface-2); border-radius: 12px; padding: 10px; text-align: center;
-        }
-        .stat-val { font-size: 16px; font-weight: 800; }
-        .stat-lbl { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
-        .sync-btn {
-            width: 100%; margin-top: 12px; padding: 11px; border-radius: 12px; border: none;
-            background: var(--accent-2); color: #052e16; font-weight: 800; font-size: 13px; cursor: pointer;
-        }
-        .afk-note {
-            font-size: 11px; color: var(--text-secondary); line-height: 1.45; margin-top: 10px;
-        }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      cursor: pointer;
+      flex: 0 0 auto;
+    }
 
-        /* Экран эмулятора: отступ 26px под кнопку меню сверху */
-        #emulator-screen {
-            display: none; position: fixed; inset: 0; width: 100vw; height: 100dvh;
-            background: #000; z-index: 100; flex-direction: column; overflow: hidden;
-            padding-top: var(--top-bar-offset);
-        }
-        #game-box { width: 100%; height: 100%; position: relative; }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
 
-        /* При подключении геймпада скрываем только виртуальные кнопки управления, кнопку меню и меню оставляем */
-        body.gamepad-connected #game-box [class*="virtual"],
-        body.gamepad-connected #game-box [class*="touch"],
-        body.gamepad-connected #game-box [class*="dpad"] {
-            display: none !important;
-            opacity: 0 !important;
-            pointer-events: none !important;
-        }
-        body.gamepad-connected #game-box button[title*="Menu" i],
-        body.gamepad-connected #game-box button[aria-label*="Menu" i],
-        body.gamepad-connected #game-box .ejs_menu_button,
-        body.gamepad-connected #game-box [class*="ejs_menu_button"],
-        body.gamepad-connected #game-box [class*="ejs_menu"] {
-            display: inline-flex !important;
-            opacity: 1 !important;
-            pointer-events: auto !important;
-        }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
 
-        /* Анти-АФК плашка в игре */
-        #afk-banner {
-            display: none; position: fixed; top: 34px; left: 50%; transform: translateX(-50%);
-            background: rgba(20, 20, 28, 0.94); border: 1px solid rgba(251, 191, 36, 0.45);
-            color: #fde68a; padding: 8px 14px; border-radius: 999px; font-size: 12px;
-            font-weight: 600; z-index: 250; white-space: nowrap;
-        }
+    .profile-card {
+      margin-top: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
 
-        .empty-state { text-align: center; color: var(--text-secondary); padding: 36px 0; font-size: 14px; }
-    </style>
+    .avatar-box {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      overflow: hidden;
+      background: rgba(124, 108, 255, 0.2);
+      border: 1px solid rgba(124, 108, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 20px;
+      flex: 0 0 56px;
+    }
+
+    .avatar-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .profile-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .profile-handle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .profile-id {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+  </style>
 </head>
 <body>
-    <div id="main-view">
-        <div class="topbar">
-            <div class="brand">
-                <h1>Retroverse</h1>
-                <p id="device-tier-label">Автооптимизация устройства</p>
-            </div>
-            <button class="profile-pill" onclick="switchTab('profile')">
-                <span id="pill-rank">Новичок</span>
-                <span class="xp" id="pill-xp">0 XP</span>
-            </button>
-        </div>
+  <div class="platform-tabs" id="platformTabs">
+    <button class="tab-btn active" data-platform="all">Все</button>
+    <button class="tab-btn" data-platform="fav">★ Избранное</button>
+    <button class="tab-btn" data-platform="dendi">Dendi</button>
+    <button class="tab-btn" data-platform="sega">Sega</button>
+    <button class="tab-btn" data-platform="snes">SNES</button>
+    <button class="tab-btn" data-platform="gba">GBA</button>
+    <button class="tab-btn" data-platform="ps1">PS1</button>
+  </div>
 
-        <div class="tabs">
-            <button class="tab-btn active" id="tab-catalog-btn" onclick="switchTab('catalog')">🎮 Каталог</button>
-            <button class="tab-btn" id="tab-profile-btn" onclick="switchTab('profile')">👤 Профиль</button>
-        </div>
+  <div class="meta-row">
+    <span id="gamesCount">Найдено игр: 1</span>
+    <span id="gamepadStatus">Геймпад: не подключён</span>
+  </div>
 
-        <div id="catalog-section">
-            <input type="text" id="search-box" placeholder="Поиск среди 25 000+ игр..." oninput="onSearchInput()">
-            <div class="categories">
-                <button class="cat-btn active" onclick="setCategory('all', this)">Все</button>
-                <button class="cat-btn" onclick="setCategory('fav', this)">★ Избранное</button>
-                <button class="cat-btn" onclick="setCategory('nes', this)">Dendi</button>
-                <button class="cat-btn" onclick="setCategory('segaMD', this)">Sega</button>
-                <button class="cat-btn" onclick="setCategory('snes', this)">SNES</button>
-                <button class="cat-btn" onclick="setCategory('gba', this)">GBA</button>
-                <button class="cat-btn" onclick="setCategory('psx', this)">PS1</button>
-                <button class="cat-btn" onclick="setCategory('psp', this)">PSP</button>
-            </div>
-            <div class="stats-bar">
-                <span id="catalog-count">Загрузка базы...</span>
-                <span id="gamepad-status-text">Геймпад: не подключён</span>
-            </div>
-            <div class="grid" id="game-list"></div>
-            <button class="load-more-btn" id="load-more-btn" style="display:none;" onclick="loadMoreGames()">Показать ещё</button>
-        </div>
-
-        <div id="profile-section" style="display:none;">
-            <div class="profile-card">
-                <div class="profile-head">
-                    <div>
-                        <div style="font-size:16px;font-weight:800;" id="profile-username">Игрок</div>
-                        <div style="font-size:12px;color:var(--text-secondary);" id="profile-next-rank">До следующего ранга: 500 XP</div>
-                    </div>
-                    <span class="rank-badge" id="profile-rank">Новичок</span>
-                </div>
-                <div class="xp-bar-wrap"><div class="xp-bar-fill" id="profile-xp-bar"></div></div>
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <div class="stat-val" id="stat-xp">0</div>
-                        <div class="stat-lbl">Всего XP</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-val" id="stat-mins">0 мин</div>
-                        <div class="stat-lbl">Активной игры</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-val" id="stat-games">0</div>
-                        <div class="stat-lbl">Запущено игр</div>
-                    </div>
-                </div>
-                <button class="sync-btn" onclick="syncProgressToBot(true)">Отправить прогресс в топ бота</button>
-                <p class="afk-note">
-                    Защита от АФК-фарма: XP начисляется только пока вкладка открыта и вы нажимаете кнопки на экране или геймпаде (не реже 1 раза в 45 сек). При простое начисление ставится на паузу.
-                </p>
-            </div>
-
-            <div class="profile-card">
-                <div style="font-size:14px;font-weight:700;margin-bottom:8px;">Последние запущенные</div>
-                <div id="recent-games-list" style="font-size:13px;color:var(--text-secondary);">Пока нет запущенных игр</div>
-            </div>
-        </div>
+  <section class="profile-card" id="tgProfileCard">
+    <div class="avatar-box" id="tgAvatar">?</div>
+    <div>
+      <div class="profile-name" id="tgName">Гость</div>
+      <div class="profile-handle" id="tgUsername">@guest</div>
+      <div class="profile-id" id="tgSourceNote">Запущено вне Telegram WebApp</div>
     </div>
+  </section>
 
-    <div id="emulator-screen">
-        <div id="afk-banner">⏸ АФК-пауза: нажми любую кнопку, чтобы продолжить фарм XP</div>
-        <div id="game-box"></div>
-    </div>
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
 
-    <script>
-        const tg = window.Telegram.WebApp;
-        tg.ready();
-        tg.expand();
+    // Переключение вкладок платформ
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+      });
+    });
 
-        // Фолбэк-база, если внешний games.json ещё не загружен
-        const fallbackGames = [
-            { id: "contra", title: "Contra", core: "nes", badge: "DENDI", url: "./roms/Contra.nes" }
-        ];
+    // Получение данных пользователя Telegram в Mini App
+    function renderTelegramUser() {
+      const user = tg && tg.initDataUnsafe ? tg.initDataUnsafe.user : null;
+      const nameEl = document.getElementById("tgName");
+      const handleEl = document.getElementById("tgUsername");
+      const avatarEl = document.getElementById("tgAvatar");
+      const noteEl = document.getElementById("tgSourceNote");
 
-        let allGames = [...fallbackGames];
-        let filteredGames = [...allGames];
-        let currentCategory = 'all';
-        let visibleLimit = 40;
-        const PAGE_STEP = 40;
+      if (!user) {
+        nameEl.textContent = "Гость (браузер)";
+        handleEl.textContent = "@no_telegram_user";
+        avatarEl.textContent = "Г";
+        noteEl.textContent = "Открой мини-апп внутри бота Telegram, чтобы подтянулся профиль";
+        return;
+      }
 
-        let hasConnectedGamepad = false;
-        let exitWatcherTimer = null;
-        let exitObserver = null;
-        let catalogSelectedIdx = 0;
-        let lastPadMoveTime = 0;
-        let prevConfirmPressed = false;
-        let catalogRafId = null;
-        let searchDebounceTimer = null;
+      const fullName = [user.first_name, user.last_name].filter(Boolean).join(" ") || "Игрок";
+      nameEl.textContent = fullName;
+      handleEl.textContent = user.username ? "@" + user.username : "без @username";
+      noteEl.textContent = "ID Telegram: " + user.id + (user.is_premium ? " • Premium" : "");
 
-        // Определение мощности устройства
-        function detectDeviceProfile() {
-            const cores = navigator.hardwareConcurrency || 4;
-            const mem = navigator.deviceMemory || 4;
-            const isLowEnd = cores <= 4 || mem <= 3;
-            const label = document.getElementById('device-tier-label');
-            if (label) {
-                label.textContent = isLowEnd
-                    ? "Режим: Эконом (шейдеры выкл., низкая нагрузка)"
-                    : "Режим: Стандарт (60 FPS, без шейдеров)";
-            }
-            return { isLowEnd, cores, mem };
-        }
-        const deviceProfile = detectDeviceProfile();
+      // Инициалы как запасной вариант
+      const initials = (user.first_name || "И").slice(0, 1).toUpperCase();
+      avatarEl.textContent = initials;
 
-        // Профиль и анти-АФК трекер
-        const STORAGE_KEY = "retroverse_profile_v1";
-        function loadProfile() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (raw) return JSON.parse(raw);
-            } catch (e) {}
-            return {
-                xp: 0,
-                activeMinutes: 0,
-                launchedIds: [],
-                favorites: [],
-                recent: [],
-                unsyncedXp: 0,
-                unsyncedMinutes: 0,
-                lastGameTitle: ""
-            };
-        }
+      // Telegram WebApp initDataUnsafe.user обычно не отдаёт прямую ссылку на аватарку.
+      // Если в твоём объекте/API есть photo_url или avatar_url — подставляем фото:
+      const photoUrl = user.photo_url || "";
+      if (photoUrl) {
+        const img = document.createElement("img");
+        img.src = photoUrl;
+        img.alt = fullName;
+        img.onload = () => {
+          avatarEl.innerHTML = "";
+          avatarEl.appendChild(img);
+        };
+      }
+    }
 
-        let userProfile = loadProfile();
-        function saveProfile() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(userProfile));
-            } catch (e) {}
-        }
-
-        function getRankInfo(xp) {
-            if (xp >= 5000) return { name: "Легенда 16-бит", next: 10000, prev: 5000 };
-            if (xp >= 2000) return { name: "Аркадный мастер", next: 5000, prev: 2000 };
-            if (xp >= 500) return { name: "Игрок 90-х", next: 2000, prev: 500 };
-            return { name: "Новичок", next: 500, prev: 0 };
-        }
-
-        function updateProfileUI() {
-            const tgUser = tg.initDataUnsafe && tg.initDataUnsafe.user;
-            const displayName = tgUser
-                ? [tgUser.first_name, tgUser.last_name].filter(Boolean).join(" ")
-                : "Ретро-игрок";
-            const rank = getRankInfo(userProfile.xp);
-            const progress = Math.min(100, Math.round(((userProfile.xp - rank.prev) / Math.max(1, rank.next - rank.prev)) * 100));
-
-            document.getElementById('pill-rank').textContent = rank.name;
-            document.getElementById('pill-xp').textContent = `${userProfile.xp} XP`;
-            document.getElementById('profile-username').textContent = displayName;
-            document.getElementById('profile-rank').textContent = rank.name;
-            document.getElementById('profile-next-rank').textContent = `До следующего ранга: ${Math.max(0, rank.next - userProfile.xp)} XP`;
-            document.getElementById('profile-xp-bar').style.width = `${progress}%`;
-            document.getElementById('stat-xp').textContent = userProfile.xp;
-            document.getElementById('stat-mins').textContent = `${userProfile.activeMinutes} мин`;
-            document.getElementById('stat-games').textContent = userProfile.launchedIds.length;
-
-            const recentEl = document.getElementById('recent-games-list');
-            if (userProfile.recent.length > 0) {
-                recentEl.innerHTML = userProfile.recent
-                    .slice(0, 6)
-                    .map(item => `<div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.05);">• ${escapeHtml(item)}</div>`)
-                    .join("");
-            }
-        }
-
-        // Анти-АФК система
-        let isGameRunning = false;
-        let lastInputTimestamp = Date.now();
-        let activeSecondsBucket = 0;
-        let afkTimerId = null;
-        const AFK_TIMEOUT_MS = 45000; // 45 сек без нажатий = пауза начисления XP
-
-        function registerPlayerActivity() {
-            lastInputTimestamp = Date.now();
-            const banner = document.getElementById('afk-banner');
-            if (banner && banner.style.display !== 'none') {
-                banner.style.display = 'none';
-            }
-        }
-
-        window.addEventListener('touchstart', registerPlayerActivity, { passive: true });
-        window.addEventListener('pointerdown', registerPlayerActivity, { passive: true });
-        window.addEventListener('keydown', registerPlayerActivity, { passive: true });
-
-        function startAntiAfkLoop() {
-            stopAntiAfkLoop();
-            lastInputTimestamp = Date.now();
-            activeSecondsBucket = 0;
-            afkTimerId = setInterval(() => {
-                if (!isGameRunning) return;
-                if (document.hidden) return;
-
-                // Проверяем активность кнопок/осей геймпада, если он подключён
-                if (hasConnectedGamepad && typeof navigator.getGamepads === 'function') {
-                    const pads = navigator.getGamepads() || [];
-                    for (let i = 0; i < pads.length; i++) {
-                        const p = pads[i];
-                        if (!p || !p.connected) continue;
-                        const btnActive = p.buttons && p.buttons.some(b => b && b.pressed);
-                        const axisActive = p.axes && p.axes.some(a => Math.abs(a) > 0.35);
-                        if (btnActive || axisActive) {
-                            registerPlayerActivity();
-                            break;
-                        }
-                    }
-                }
-
-                const idleMs = Date.now() - lastInputTimestamp;
-                const banner = document.getElementById('afk-banner');
-                if (idleMs > AFK_TIMEOUT_MS) {
-                    if (banner) banner.style.display = 'block';
-                    return;
-                }
-                if (banner) banner.style.display = 'none';
-
-                activeSecondsBucket += 5;
-                if (activeSecondsBucket >= 60) {
-                    activeSecondsBucket = 0;
-                    userProfile.activeMinutes += 1;
-                    userProfile.xp += 10;
-                    userProfile.unsyncedMinutes += 1;
-                    userProfile.unsyncedXp += 10;
-                    saveProfile();
-                    updateProfileUI();
-                }
-            }, 5000);
-        }
-
-        function stopAntiAfkLoop() {
-            if (afkTimerId) {
-                clearInterval(afkTimerId);
-                afkTimerId = null;
-            }
-        }
-
-        function syncProgressToBot(manualClick) {
-            if (userProfile.unsyncedXp <= 0 && !manualClick) return;
-            const payload = {
-                action: "sync_progress",
-                xp_delta: userProfile.unsyncedXp,
-                minutes_delta: userProfile.unsyncedMinutes,
-                total_xp: userProfile.xp,
-                total_minutes: userProfile.activeMinutes,
-                rank: getRankInfo(userProfile.xp).name,
-                last_game: userProfile.lastGameTitle || "Contra"
-            };
-            try {
-                if (tg && typeof tg.sendData === 'function') {
-                    tg.sendData(JSON.stringify(payload));
-                    userProfile.unsyncedXp = 0;
-                    userProfile.unsyncedMinutes = 0;
-                    saveProfile();
-                } else if (manualClick) {
-                    tg.showAlert("Прогресс сохранён локально. Открой мини-апп через кнопку бота для отправки в топ.");
-                }
-            } catch (e) {
-                if (manualClick) tg.showAlert("Не удалось отправить данные в бота.");
-            }
-        }
-
-        function switchTab(tab) {
-            const isCatalog = tab === 'catalog';
-            document.getElementById('catalog-section').style.display = isCatalog ? 'block' : 'none';
-            document.getElementById('profile-section').style.display = isCatalog ? 'none' : 'block';
-            document.getElementById('tab-catalog-btn').classList.toggle('active', isCatalog);
-            document.getElementById('tab-profile-btn').classList.toggle('active', !isCatalog);
-            if (!isCatalog) updateProfileUI();
-        }
-
-        function escapeHtml(text) {
-            return String(text)
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
-        }
-
-        function toggleFavorite(gameId, evt) {
-            if (evt) evt.stopPropagation();
-            const idx = userProfile.favorites.indexOf(gameId);
-            if (idx >= 0) userProfile.favorites.splice(idx, 1);
-            else userProfile.favorites.push(gameId);
-            saveProfile();
-            renderGames(filteredGames);
-        }
-
-        function highlightCatalogCard() {
-            const cards = document.querySelectorAll('#game-list .card');
-            if (!cards.length) return;
-            catalogSelectedIdx = Math.max(0, Math.min(catalogSelectedIdx, cards.length - 1));
-            cards.forEach((card, i) => {
-                card.classList.toggle('gamepad-selected', i === catalogSelectedIdx);
-            });
-            const active = cards[catalogSelectedIdx];
-            if (active) active.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-        }
-
-        function renderGames(array) {
-            const list = document.getElementById('game-list');
-            const countEl = document.getElementById('catalog-count');
-            const moreBtn = document.getElementById('load-more-btn');
-
-            if (countEl) countEl.textContent = `Найдено игр: ${array.length}`;
-
-            if (array.length === 0) {
-                list.innerHTML = '<div class="empty-state">Ничего не найдено</div>';
-                if (moreBtn) moreBtn.style.display = 'none';
-                return;
-            }
-
-            const slice = array.slice(0, visibleLimit);
-            list.innerHTML = slice.map((game, idx) => {
-                const isFav = userProfile.favorites.includes(game.id);
-                const isHeavy = game.core === 'psx' || game.core === 'psp';
-                return `
-                    <div class="card">
-                        <div class="game-info">
-                            <div class="badge-row">
-                                <span class="badge ${escapeHtml(game.core)}">${escapeHtml(game.badge || game.core.toUpperCase())}</span>
-                                ${isHeavy ? '<span class="heavy-tag">⚡ Требует мощный тел.</span>' : ''}
-                            </div>
-                            <div class="title">${escapeHtml(game.title)}</div>
-                        </div>
-                        <div class="card-actions">
-                            <button class="fav-btn ${isFav ? 'active' : ''}" onclick="toggleFavorite('${escapeHtml(game.id)}', event)">★</button>
-                            <button class="play-btn" onclick="playGameByIndex(${idx})">Играть</button>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-
-            if (moreBtn) {
-                moreBtn.style.display = array.length > visibleLimit ? 'block' : 'none';
-            }
-
-            catalogSelectedIdx = Math.min(catalogSelectedIdx, Math.max(0, slice.length - 1));
-            highlightCatalogCard();
-        }
-
-        function loadMoreGames() {
-            visibleLimit += PAGE_STEP;
-            renderGames(filteredGames);
-        }
-
-        function setCategory(cat, element) {
-            currentCategory = cat;
-            visibleLimit = PAGE_STEP;
-            catalogSelectedIdx = 0;
-            document.querySelectorAll('.cat-btn').forEach(btn => btn.classList.remove('active'));
-            element.classList.add('active');
-            filterGames();
-        }
-
-        function onSearchInput() {
-            clearTimeout(searchDebounceTimer);
-            searchDebounceTimer = setTimeout(() => {
-                visibleLimit = PAGE_STEP;
-                catalogSelectedIdx = 0;
-                filterGames();
-            }, 180);
-        }
-
-        function filterGames() {
-            const query = document.getElementById('search-box').value.trim().toLowerCase();
-            filteredGames = allGames.filter(game => {
-                if (currentCategory === 'fav' && !userProfile.favorites.includes(game.id)) return false;
-                if (currentCategory !== 'all' && currentCategory !== 'fav' && game.core !== currentCategory) return false;
-                if (query && !game.title.toLowerCase().includes(query)) return false;
-                return true;
-            });
-            renderGames(filteredGames);
-        }
-
-        async function loadExternalLibrary() {
-            try {
-                const res = await fetch('./games.json', { cache: 'no-cache' });
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                const data = await res.json();
-                if (Array.isArray(data) && data.length > 0) {
-                    allGames = data;
-                    filterGames();
-                    return;
-                }
-            } catch (e) {
-                // Если games.json пока не создан, остаёмся на встроенной базе
-            }
-            filterGames();
-        }
-
-        function syncGamepadUiState() {
-            let connected = false;
-            if (typeof navigator.getGamepads === 'function') {
-                const pads = navigator.getGamepads() || [];
-                for (let i = 0; i < pads.length; i++) {
-                    if (pads[i] && pads[i].connected) {
-                        connected = true;
-                        break;
-                    }
-                }
-            }
-            hasConnectedGamepad = connected;
-            document.body.classList.toggle('gamepad-connected', connected);
-            const gpText = document.getElementById('gamepad-status-text');
-            if (gpText) gpText.textContent = connected ? "Геймпад: подключён" : "Геймпад: не подключён";
-
-            if (typeof window.EJS_virtualGamepad !== 'undefined') {
-                window.EJS_virtualGamepad = !connected;
-            }
-        }
-
-        function pollCatalogGamepad() {
-            const mainView = document.getElementById('main-view');
-            const catalogSection = document.getElementById('catalog-section');
-            const isCatalogVisible = mainView && mainView.style.display !== 'none'
-                && catalogSection && catalogSection.style.display !== 'none';
-
-            if (!isCatalogVisible) {
-                catalogRafId = null;
-                return;
-            }
-
-            if (typeof navigator.getGamepads === 'function') {
-                const pads = navigator.getGamepads() || [];
-                const pad = Array.from(pads).find(p => p && p.connected);
-
-                if (pad && filteredGames.length > 0) {
-                    const now = Date.now();
-                    const up = Boolean(pad.buttons[12] && pad.buttons[12].pressed) || (pad.axes[1] < -0.5);
-                    const down = Boolean(pad.buttons[13] && pad.buttons[13].pressed) || (pad.axes[1] > 0.5);
-                    const confirm = Boolean(pad.buttons[0] && pad.buttons[0].pressed);
-
-                    if ((up || down) && now - lastPadMoveTime > 170) {
-                        lastPadMoveTime = now;
-                        const visibleCount = Math.min(filteredGames.length, visibleLimit);
-                        catalogSelectedIdx += down ? 1 : -1;
-                        if (catalogSelectedIdx < 0) catalogSelectedIdx = visibleCount - 1;
-                        if (catalogSelectedIdx >= visibleCount) catalogSelectedIdx = 0;
-                        highlightCatalogCard();
-                    }
-
-                    if (confirm && !prevConfirmPressed) {
-                        if (filteredGames[catalogSelectedIdx]) {
-                            playGameByIndex(catalogSelectedIdx);
-                        }
-                    }
-                    prevConfirmPressed = confirm;
-                }
-            }
-            catalogRafId = requestAnimationFrame(pollCatalogGamepad);
-        }
-
-        function ensureCatalogLoop() {
-            if (!catalogRafId) {
-                catalogRafId = requestAnimationFrame(pollCatalogGamepad);
-            }
-        }
-
-        window.addEventListener('gamepadconnected', syncGamepadUiState);
-        window.addEventListener('gamepaddisconnected', syncGamepadUiState);
-        setInterval(syncGamepadUiState, 2000);
-        ensureCatalogLoop();
-
-        function enableFullScreenMode() {
-            tg.expand();
-            if (typeof tg.disableVerticalSwipes === 'function') {
-                try { tg.disableVerticalSwipes(); } catch (e) {}
-            }
-            if (typeof tg.requestFullscreen === 'function') {
-                try { tg.requestFullscreen(); } catch (e) {}
-            }
-            const screenEl = document.getElementById('emulator-screen');
-            if (screenEl && screenEl.requestFullscreen) {
-                screenEl.requestFullscreen().catch(() => {});
-            }
-        }
-
-        function stopExitWatcher() {
-            if (exitObserver) {
-                exitObserver.disconnect();
-                exitObserver = null;
-            }
-            if (exitWatcherTimer) {
-                clearInterval(exitWatcherTimer);
-                exitWatcherTimer = null;
-            }
-        }
-
-        function exitToMainMenu() {
-            isGameRunning = false;
-            stopAntiAfkLoop();
-            stopExitWatcher();
-            saveProfile();
-
-            if (typeof tg.exitFullscreen === 'function') {
-                try { tg.exitFullscreen(); } catch (e) {}
-            }
-            if (document.fullscreenElement && document.exitFullscreen) {
-                document.exitFullscreen().catch(() => {});
-            }
-            try { tg.BackButton.hide(); } catch (e) {}
-            window.location.reload();
-        }
-
-        function startEmulatorExitWatcher() {
-            stopExitWatcher();
-            const emuScreen = document.getElementById('emulator-screen');
-            if (!emuScreen) return;
-
-            const checkExitedText = () => {
-                const text = (emuScreen.innerText || emuScreen.textContent || '').toLowerCase();
-                if (text.includes('emulatorjs has exited') || text.includes('has exited')) {
-                    stopExitWatcher();
-                    setTimeout(exitToMainMenu, 500);
-                }
-            };
-
-            exitObserver = new MutationObserver(checkExitedText);
-            exitObserver.observe(emuScreen, { childList: true, subtree: false });
-            exitWatcherTimer = setInterval(checkExitedText, 1500);
-        }
-
-        function playGameByIndex(idx) {
-            const game = filteredGames[idx];
-            if (!game || !game.url) {
-                tg.showAlert("Укажи корректный путь к файлу игры в поле url.");
-                return;
-            }
-            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
-            syncGamepadUiState();
-
-            // Обновляем статистику запусков и бонус за новую игру
-            if (!userProfile.launchedIds.includes(game.id)) {
-                userProfile.launchedIds.push(game.id);
-                userProfile.xp += 15;
-                userProfile.unsyncedXp += 15;
-            }
-            userProfile.lastGameTitle = game.title;
-            userProfile.recent = [game.title, ...userProfile.recent.filter(t => t !== game.title)].slice(0, 10);
-            saveProfile();
-            updateProfileUI();
-
-            document.getElementById('main-view').style.display = 'none';
-            document.getElementById('emulator-screen').style.display = 'flex';
-            tg.BackButton.show();
-            enableFullScreenMode();
-            startEmulatorExitWatcher();
-
-            isGameRunning = true;
-            startAntiAfkLoop();
-
-            const gameBox = document.getElementById('game-box');
-            gameBox.innerHTML = '<div id="game"></div>';
-
-            // Жёсткая оптимизация под мобильные GPU/CPU и отключение тяжёлых шейдеров
-            window.EJS_player = '#game';
-            window.EJS_core = game.core;
-            window.EJS_gameName = game.id || game.title;
-            window.EJS_gameUrl = game.url;
-            window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
-            window.EJS_startOnLoaded = true;
-            window.EJS_fullscreenOnLoaded = true;
-            window.EJS_virtualGamepad = !hasConnectedGamepad;
-            window.EJS_language = 'ru-RU';
-            window.EJS_threads = false;
-            window.EJS_defaultOptions = {
-                'shader': 'disabled',
-                'video-smooth': 'false',
-                'vsync': 'false',
-                'audio-latency': deviceProfile.isLowEnd ? '128' : '64',
-                'rewind-granularity': '0'
-            };
-
-            const script = document.createElement('script');
-            script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
-            document.body.appendChild(script);
-        }
-
-        tg.BackButton.onClick(() => {
-            exitToMainMenu();
-        });
-
-        updateProfileUI();
-        syncGamepadUiState();
-        loadExternalLibrary();
-    </script>
+    renderTelegramUser();
+  </script>
 </body>
 </html>
